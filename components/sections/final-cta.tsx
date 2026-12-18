@@ -1,5 +1,6 @@
 import { site } from "@/content/site";
 import { WaitlistForm } from "@/components/waitlist-form";
+import { mailingAddress } from "@/lib/waitlist-config";
 
 /** Final CTA on the gold brand band; the form sits in a dark panel on it. */
 export function FinalCta() {
@@ -27,7 +28,7 @@ export function FinalCta() {
           </div>
 
           <div className="dark-panel rounded-[20px] bg-background p-5 text-foreground shadow-[0_24px_60px_-24px_hsl(var(--forge-navy)/0.7)] sm:p-8">
-            <WaitlistForm source="final-cta" idPrefix="final" />
+            <WaitlistForm source="final-cta" idPrefix="final" mailingAddress={mailingAddress(process.env)} />
           </div>
         </div>
       </div>

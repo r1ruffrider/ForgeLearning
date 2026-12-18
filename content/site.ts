@@ -45,7 +45,7 @@ export const site = {
       "The cross-platform study platform for IT, cybersecurity, and professional certifications — with AI coaching, audio study mode, and real exam simulation.",
     cta: "Join the waitlist",
     waitlistLine:
-      "Join the waitlist for Forge Learning product news. No spam.",
+      "Join the waitlist for Forge Learning product news.",
     // "At a glance" spec panel — every value here is restated from this file.
     panel: {
       label: "Forge CISSP at a glance",
@@ -166,7 +166,7 @@ export const site = {
       },
       {
         q: "How do I get off the list?",
-        a: "Email us at {contactEmail} and we'll delete your entry from the waitlist within 10 business days of your request.",
+        a: "To come off the waitlist, use the unsubscribe link in our emails or email info@inspirebusinesstechnology.com. We act on requests sent by email only when they come from the address on the waitlist, and we reply to that address to confirm. We remove you within 10 business days of your request.",
       },
     ],
   },
@@ -176,7 +176,8 @@ export const site = {
     subtext:
       "Join the waitlist for news on Forge CISSP and the tracks that follow.",
     cta: "Join the waitlist",
-    reassurance: "Occasional product news. Email us anytime to be removed.",
+    reassurance:
+      "You can withdraw your consent at any time with the unsubscribe link in our emails, or by emailing info@inspirebusinesstechnology.com.",
   },
 
   waitlistForm: {
@@ -192,10 +193,33 @@ export const site = {
       emailRequired: "Please enter your email address.",
       emailInvalid: "That doesn't look like a valid email address.",
       generic: "Something went wrong. Please try again in a moment.",
+      // SLOT (functional, Camila/Daniela): shown when the box is not ticked (AC-1, AC-16).
+      consentRequired: "Please tick the box to join.",
+    },
+    // Julieta r12 Part 1 A (f3fe6b91...) lines 14 and 16, verbatim; {mailingAddress} comes from
+    // WAITLIST_MAILING_ADDRESS (7.1). Must equal content/notices/waitlist-notice-v1.md (test).
+    consent: {
+      label: "Email me Forge Learning product news. I confirm I am 16 or older.",
+      noticeBefore:
+        "By ticking the box and joining, you agree that Inspire Business Group LLC, the operator of Forge Learning, may email you Forge Learning product news at the address you enter. You can withdraw your consent at any time with the unsubscribe link in our emails, or by emailing info@inspirebusinesstechnology.com. We store your email address and optional certification track for this purpose. Our mailing address is ",
+      noticeAfter: ". Read our ",
+      privacyLabel: "Privacy Policy",
+      privacyUrl: "https://app.forgelearning.app/privacy",
+      termsLabel: "Terms",
+      termsUrl: "https://app.forgelearning.app/terms",
+    },
+    // SLOTS (functional, Camila/Daniela; not legal text): result pages and buttons for 7.1-7.3.
+    status: {
+      consent: "Please tick the box to join.",
+      confirmed: "Your address is confirmed.",
+      confirmInvalid: "This link is not valid any more.",
+      unsubscribed: "If that link was valid, you have been unsubscribed.",
+      confirmButton: "Confirm my address",
+      unsubscribeButton: "Unsubscribe",
     },
     thankYou: {
       heading: "You're on the list.",
-      body: "We'll send you Forge Learning product news. To be removed, just email us.",
+      body: "Thank you. If your address can be added, we have sent an email asking you to confirm it.",
     },
   },
 

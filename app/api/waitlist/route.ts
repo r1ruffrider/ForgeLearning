@@ -1,108 +1,76 @@
-import { NextResponse } from "next/server";
-import { validateSignup } from "@/lib/validation";
-import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
-import {
-  ACCEPTED,
-  clientIp,
-  routeSecret,
-} from "@/lib/waitlist-route";
-import { handleWaitlistRequest } from "@/lib/waitlist-post";
+import { after, NextResponse } from "next/server";
 import { site } from "@/content/site";
+import { getSupabase } from "@/lib/supabase";
+import { routeSecret } from "@/lib/waitlist-route";
+import type { Rpc } from "@/lib/waitlist-join";
+import type { WaitlistHttpResult } from "@/lib/waitlist-post";
+import { validateSignup } from "@/lib/validation";
+import { isSupabaseConfigured } from "@/lib/supabase";
+import { handleWaitlistJoin } from "@/lib/waitlist-join";
+import { decodeKey, tokenKeys } from "@/lib/waitlist-crypto";
+import { mailingAddress } from "@/lib/waitlist-config";
+import { resendTransport } from "@/lib/waitlist-email";
+import { CURRENT_NOTICE_SHA256, CURRENT_NOTICE_VERSION } from "@/content/notices";
 
-// Waitlist inserts must hit the live DB, never a static/edge cache.
+// Plan r3.4 7.1 (2026-12-13): consented join through join_waitlist_v2; email sent after the response (9.2).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+export const maxDuration = 30;
 
-/**
- * Best-effort in-memory rate limiter (per-IP). Deliberately dependency-free to
- * keep "zero extra config" — no Upstash, no extra env vars. Because it lives in
- * process memory it resets on redeploy/scale-out and won't coordinate across
- * serverless instances. Good enough to slow bots, not a security boundary.
- *
- * The boundary is in the database: public.join_waitlist() (forge-app
- * migrations 0025/0026) accepts calls only with this route's secret, and counts
- * them in Postgres per visitor IP (the IP passed below; bucket `waitlist_ip`,
- * 5 a minute, the same budget as here) plus a global backstop
- * (`waitlist_all`), shared by every instance.
- *
- * Both limits key a visitor the same way (limiterKey in lib/waitlist-route.ts,
- * and 0025): an IPv4 address is one visitor; an IPv6 address counts as its /64,
- * the usual allocation for one subscriber, so rotating addresses inside it does
- * not buy more attempts; an IPv4-mapped IPv6 address (::ffff:a.b.c.d) counts as
- * that IPv4 address. Anything unparsable, or no IP at all, is "unknown".
- */
+/** Best-effort in-memory per-IP limiter (unchanged); the boundary is in the database (0025 buckets). */
 const WINDOW_MS = 60_000;
 const MAX_HITS = 5;
 const hits = new Map<string, { count: number; resetAt: number }>();
-
 function rateLimited(ip: string): boolean {
   const now = Date.now();
   const entry = hits.get(ip);
-
   if (!entry || now > entry.resetAt) {
     hits.set(ip, { count: 1, resetAt: now + WINDOW_MS });
     return false;
   }
   entry.count += 1;
-  if (entry.count > MAX_HITS) return true;
-  return false;
+  return entry.count > MAX_HITS;
 }
-
-// Opportunistic cleanup so the map can't grow unbounded.
 function sweep() {
   if (hits.size < 5_000) return;
   const now = Date.now();
-  for (const [ip, entry] of hits) {
-    if (now > entry.resetAt) hits.delete(ip);
-  }
+  for (const [ip, entry] of hits) if (now > entry.resetAt) hits.delete(ip);
+}
+
+const rpc: Rpc = async (fn, args) => {
+  const supabase = getSupabase();
+  if (!supabase) return { error: { code: "no_client" } };
+  const { data, error } = await supabase.rpc(fn, args);
+  return { data, error: error ? { code: error.code ?? null, message: error.message ?? null } : null };
+};
+// Codes only: never an address, token, hash, row id or secret (SEC-5).
+const log = (event: string, info?: Record<string, unknown>) => console.info("[waitlist]", event, info ?? {});
+function toResponse(result: WaitlistHttpResult): NextResponse {
+  if (result.location) return NextResponse.redirect(new URL(result.location, site.seo.url), 303);
+  const response = NextResponse.json(result.body ?? { ok: false }, { status: result.status });
+  for (const [k, v] of Object.entries(result.headers ?? {})) response.headers.set(k, v);
+  return response;
 }
 
 export async function POST(req: Request) {
   sweep();
-
-  const ip = clientIp(req.headers);
-  const result = await handleWaitlistRequest(req, {
-    rateLimited: (key) => rateLimited(key),
+  const env = process.env;
+  const result = await handleWaitlistJoin(req, {
+    rateLimited,
     isConfigured: isSupabaseConfigured,
-    secret: routeSecret(process.env),
+    secret: routeSecret(env),
     validateSignup,
-    joinWaitlist: async ({ email, track, source, ip: client, secret }) => {
-      const supabase = getSupabase();
-      if (!supabase) return { error: { code: "no_client" } };
-      // The only write path (forge-app migrations 0025/0026). It returns nothing
-      // either way, so a new address and one already on the list look the same.
-      return supabase.rpc("join_waitlist", {
-        p_email: email,
-        p_track: track,
-        p_source: source,
-        p_client_ip: client,
-        p_route_secret: secret,
-      });
-    },
-    logLocal: (info) => {
-      console.info("[waitlist] (local-only) signup:", { domain: info.domain, track: info.track, source: info.source });
-    },
-    logMissingSecret: () => {
-      // Fail closed: without the secret the database refuses every call anyway.
-      console.error("[waitlist] WAITLIST_ROUTE_SECRET is not set");
-    },
-    logJoinError: (code) => {
-      // 42501 (secret refused) and anything unexpected: log the code only. Never
-      // log the secret or the request body sent to Supabase.
-      console.error("[waitlist] join_waitlist failed:", { code });
-    },
+    pepper: decodeKey(env.WAITLIST_SUPPRESSION_PEPPER),
+    tokenKeys: tokenKeys(env, (code) => log("token_key_warning", { code })),
+    mailingAddress: mailingAddress(env),
+    transport: resendTransport(env),
+    siteUrl: site.seo.url,
+    notice: { version: CURRENT_NOTICE_VERSION, sha256: CURRENT_NOTICE_SHA256 },
+    rpc,
+    after: (task) => after(task),
+    log,
   });
-
-  if (result.location) {
-    return NextResponse.redirect(new URL(result.location, site.seo.url), 303);
-  }
-  const response = NextResponse.json(result.body ?? ACCEPTED, { status: result.status });
-  if (result.headers) {
-    for (const [key, value] of Object.entries(result.headers)) {
-      response.headers.set(key, value);
-    }
-  }
-  return response;
+  return toResponse(result);
 }
 
 /** GET must not sign anyone up (no body parsed, no insert). */
