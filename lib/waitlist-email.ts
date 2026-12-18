@@ -9,10 +9,10 @@ export type ConfirmMessage = { kind: "confirm"; to: string; subject: string; tex
 export type Transport = { send(msg: ConfirmMessage): Promise<{ ok: boolean }> };
 
 export const SENDER_NAME = "Forge Learning (Inspire Business Group LLC)";
-export const SLOT_SUBJECT = "[SLOT RG-4: Julieta's subject]";
-export const SLOT_BODY = "[SLOT RG-4: Julieta's body]";
-export const SLOT_UNSUBSCRIBE_LINE = "[SLOT J7: Julieta's unsubscribe line]";
-export const SLOT_IGNORE = "[SLOT: functional 'ignore this if it wasn't you' line]";
+export const SLOT_SUBJECT = "Confirm your email for the Forge Learning waitlist";
+export const SLOT_BODY = "You asked to join the Forge Learning waitlist (United States only, ages 16+) to receive product news from Inspire Business Group LLC. Confirmed entries are deleted 12 months after we first send you this email unless you leave sooner; unconfirmed entries are deleted after 7 days. To confirm your email address, open the link below:";
+export const SLOT_UNSUBSCRIBE_LINE = "You can withdraw your consent or leave the waitlist at any time (we remove you within 10 business days) by emailing info@inspirebusinesstechnology.com or using this unsubscribe link:";
+export const SLOT_IGNORE = "If you did not request this, you can ignore this email. You will not receive waitlist emails unless the address is confirmed, and your unconfirmed entry will be deleted after 7 days.";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 
