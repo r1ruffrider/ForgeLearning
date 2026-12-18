@@ -49,7 +49,7 @@ export type WaitlistHttpResult = {
 const FORBIDDEN = { ok: false } as const;
 const UNSUPPORTED_TYPE = { ok: false } as const;
 
-function isFormRequest(req: Request): boolean {
+export function isFormRequest(req: Request): boolean {
   const type = req.headers.get("content-type") ?? "";
   return (
     type.includes("application/x-www-form-urlencoded") ||
@@ -97,7 +97,7 @@ export function isAllowedRequestOrigin(req: Request): boolean {
   return false;
 }
 
-async function readPayload(
+export async function readPayload(
   req: Request,
 ): Promise<{ ok: true; payload: Record<string, unknown> } | { ok: false }> {
   if (isFormRequest(req)) {
@@ -113,6 +113,10 @@ async function readPayload(
         track: field("track"),
         source: field("source"),
         company: field("company"),
+        // r12 Part 1 A uses ONE checkbox for consent and the 16+ statement; it posts consent=true.
+        consent: field("consent") === "true",
+        ageAttested: field("consent") === "true",
+        noticeVersion: field("noticeVersion"),
       },
     };
   }
@@ -127,7 +131,7 @@ async function readPayload(
   }
 }
 
-function respond(
+export function respond(
   req: Request,
   status: number,
   body: unknown,
@@ -139,7 +143,7 @@ function respond(
   return { status, body };
 }
 
-function formResultForInvalid(payload: Record<string, unknown>): WaitlistResult {
+export function formResultForInvalid(payload: Record<string, unknown>): WaitlistResult {
   const raw = typeof payload.email === "string" ? payload.email.trim() : "";
   return raw ? "invalid" : "required";
 }

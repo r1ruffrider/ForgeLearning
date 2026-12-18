@@ -22,6 +22,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+import { CURRENT_NOTICE_VERSION } from "@/content/notices";
+
 const copy = site.waitlistForm;
 
 type Status = "idle" | "submitting" | "success" | "error";
@@ -32,13 +34,16 @@ type WaitlistFormProps = {
   className?: string;
   /** Unique id prefix so multiple forms on the page keep valid label/for pairs. */
   idPrefix: string;
+  /** WAITLIST_MAILING_ADDRESS after the shared check (lib/waitlist-config.ts); null = form offers nothing (7.1). */
+  mailingAddress: string | null;
 };
 
-export function WaitlistForm({ source, className, idPrefix }: WaitlistFormProps) {
+export function WaitlistForm({ source, className, idPrefix, mailingAddress }: WaitlistFormProps) {
   const reduce = useReducedMotion();
   const [email, setEmail] = React.useState("");
   const [track, setTrack] = React.useState<string>("");
   const [company, setCompany] = React.useState(""); // honeypot
+  const [consent, setConsent] = React.useState(false); // never pre-checked (AC-1)
   const [status, setStatus] = React.useState<Status>("idle");
   const [error, setError] = React.useState<string | null>(null);
   const [hydrated, setHydrated] = React.useState(false);
@@ -64,6 +69,10 @@ export function WaitlistForm({ source, className, idPrefix }: WaitlistFormProps)
       setError(copy.errors.emailInvalid);
       return;
     }
+    if (!consent) {
+      setError(copy.errors.consentRequired);
+      return;
+    }
 
     setError(null);
     setStatus("submitting");
@@ -77,6 +86,9 @@ export function WaitlistForm({ source, className, idPrefix }: WaitlistFormProps)
           track: track || null,
           source,
           company, // honeypot — should be empty
+          consent: true, // r12 Part 1 A: one box carries consent and the 16+ statement
+          ageAttested: true,
+          noticeVersion: CURRENT_NOTICE_VERSION,
         }),
       });
 
@@ -97,6 +109,8 @@ export function WaitlistForm({ source, className, idPrefix }: WaitlistFormProps)
       setError(copy.errors.generic);
     }
   }
+
+  if (!mailingAddress) return null; // 7.1 / AC-2: no reviewed address, nothing to submit
 
   if (status === "success") {
     return (
@@ -216,6 +230,34 @@ export function WaitlistForm({ source, className, idPrefix }: WaitlistFormProps)
             onChange={(e) => setCompany(e.target.value)}
           />
         </div>
+
+        {/* Consent (Julieta r12 Part 1 A, one checkbox; unticked by default). */}
+        <div className="flex items-start gap-3 text-left">
+          <input
+            id={`${idPrefix}-consent`}
+            name="consent"
+            type="checkbox"
+            value="true"
+            required
+            checked={consent}
+            onChange={(e) => setConsent(e.target.checked)}
+            aria-describedby={error ? `${idPrefix}-consent-notice ${errorId}` : `${idPrefix}-consent-notice`}
+            className="mt-1 h-6 w-6 shrink-0"
+          />
+          <label htmlFor={`${idPrefix}-consent`} className="text-sm">
+            {copy.consent.label}
+          </label>
+        </div>
+        <input type="hidden" name="noticeVersion" value={CURRENT_NOTICE_VERSION} />
+        <p id={`${idPrefix}-consent-notice`} className="text-xs text-muted-foreground text-left">
+          {copy.consent.noticeBefore}
+          {mailingAddress}
+          {copy.consent.noticeAfter}
+          <a href={copy.consent.privacyUrl} className="underline">{copy.consent.privacyLabel}</a>
+          {" and "}
+          <a href={copy.consent.termsUrl} className="underline">{copy.consent.termsLabel}</a>
+          {"."}
+        </p>
 
         {/* Inline error */}
         {error && (
