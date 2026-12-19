@@ -13,6 +13,10 @@ export function waitlistResultMessage(result: WaitlistResult): string {
   if (result === "required") return copy.errors.emailRequired;
   if (result === "invalid") return copy.errors.emailInvalid;
   if (result === "rate") return TOO_MANY.error;
+  if (result === "consent") return copy.status.consent;
+  if (result === "confirmed") return copy.status.confirmed;
+  if (result === "confirm-invalid") return copy.status.confirmInvalid;
+  if (result === "unsubscribed") return copy.status.unsubscribed;
   return copy.errors.generic;
 }
 

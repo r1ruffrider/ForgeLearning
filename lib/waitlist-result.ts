@@ -8,6 +8,11 @@ export const WAITLIST_RESULTS = [
   "invalid",
   "rate",
   "error",
+  // Plan r3.4 7.1-7.3 (2026-12-13): consent needed, confirm outcomes, unsubscribe (one page for every outcome).
+  "consent",
+  "confirmed",
+  "confirm-invalid",
+  "unsubscribed",
 ] as const;
 
 export type WaitlistResult = (typeof WAITLIST_RESULTS)[number];
